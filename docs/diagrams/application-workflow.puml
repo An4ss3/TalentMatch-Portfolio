@@ -1,0 +1,37 @@
+@startuml application-workflow
+!include style.iuml
+title Application status workflow (ApplicationWorkflow)
+hide empty description
+
+[*] --> SUBMITTED : candidate applies\n(offer PUBLISHED, deadline not passed,\nno previous application)
+SUBMITTED --> IN_REVIEW : recruiter\n"Start review"
+IN_REVIEW --> INTERVIEW : recruiter schedules\nthe first interview\n(automatic)
+INTERVIEW --> ACCEPTED : recruiter\n(>= 1 COMPLETED interview,\nfree position, offer row locked)
+
+SUBMITTED --> REJECTED : recruiter\n(reason required)
+IN_REVIEW --> REJECTED : recruiter\n(reason required)
+INTERVIEW --> REJECTED : recruiter\n(reason required)
+
+SUBMITTED --> WITHDRAWN : candidate
+IN_REVIEW --> WITHDRAWN : candidate
+INTERVIEW --> WITHDRAWN : candidate
+
+ACCEPTED --> [*]
+REJECTED --> [*]
+WITHDRAWN --> [*]
+
+state REJECTED #FEE2E2
+state WITHDRAWN #FEF3C7
+state ACCEPTED #DCFCE7
+
+note right of WITHDRAWN
+  Every transition writes one history row
+  (from, to, author, date, comment) and one
+  notification in the same transaction.
+  REJECTED and WITHDRAWN cancel the
+  SCHEDULED interviews.
+  The administrator has no transition.
+  The offer deadline only blocks new
+  applications.
+end note
+@enduml

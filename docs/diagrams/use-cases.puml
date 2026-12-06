@@ -1,0 +1,70 @@
+@startuml use-cases
+!pragma layout smetana
+!include style.iuml
+left to right direction
+title TalentMatch - Use case diagram
+
+actor "Visitor" as V
+actor "Candidate" as C
+actor "Recruiter" as R
+actor "Administrator" as A
+actor "Authenticated user" as U
+C -|> U
+R -|> U
+A -|> U
+
+rectangle "TalentMatch" {
+  usecase "Register as candidate" as UC_REG
+  usecase "Log in / log out" as UC_LOGIN
+  usecase "View role dashboard" as UC_DASH
+  usecase "Manage own account\n(profile, password)" as UC_ACC
+  usecase "Read and manage\nnotifications" as UC_NOTIF
+
+  usecase "Manage candidate profile" as UC_PROF
+  usecase "Search published offers" as UC_SEARCH
+  usecase "Apply to an offer" as UC_APPLY
+  usecase "Track own applications\nand interviews" as UC_TRACK
+  usecase "Withdraw an application" as UC_WITHDRAW
+
+  usecase "Manage own job offers\n(create, edit, delete)" as UC_JOB
+  usecase "Publish / close an offer" as UC_PUB
+  usecase "Review received applications" as UC_REVIEW
+  usecase "View applicant profile" as UC_VIEWPROF
+  usecase "Schedule, reschedule,\ncancel an interview" as UC_ITV
+  usecase "Complete an interview\n(rating, feedback)" as UC_COMPLETE
+  usecase "Accept / reject\nan application" as UC_DECIDE
+
+  usecase "Manage user accounts\n(create, edit, deactivate)" as UC_USERS
+  usecase "Supervise offers, applications\nand interviews (read-only)" as UC_SUP
+  usecase "Close any published offer" as UC_CLOSE
+  usecase "Consult the audit log" as UC_AUDIT
+}
+
+V --> UC_REG
+U --> UC_LOGIN
+U --> UC_DASH
+U --> UC_ACC
+U --> UC_NOTIF
+
+C --> UC_PROF
+C --> UC_SEARCH
+C --> UC_APPLY
+C --> UC_TRACK
+C --> UC_WITHDRAW
+
+R --> UC_JOB
+R --> UC_PUB
+R --> UC_REVIEW
+R --> UC_VIEWPROF
+R --> UC_ITV
+R --> UC_COMPLETE
+R --> UC_DECIDE
+
+A --> UC_USERS
+A --> UC_SUP
+A --> UC_CLOSE
+A --> UC_AUDIT
+
+UC_DECIDE ..> UC_COMPLETE : <<requires>>\n(accept only)
+UC_ITV ..> UC_REVIEW : <<extend>>
+@enduml

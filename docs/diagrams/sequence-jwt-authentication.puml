@@ -1,0 +1,63 @@
+@startuml sequence-jwt-authentication
+!include style.iuml
+skinparam maxMessageSize 300
+hide footbox
+skinparam defaultFontSize 13
+skinparam NoteFontSize 12
+title JWT authentication and authorization of a request
+autonumber
+
+actor User
+participant "LoginPage /\nAuthService (Angular)" as FE
+participant "authInterceptor" as INT
+participant "AuthController" as AC
+participant "AuthService" as AS
+participant "UserRepository" as UR
+participant "BCryptPasswordEncoder" as PE
+participant "JwtService\n(NimbusJwtEncoder)" as JS
+participant "Resource server filter\n(NimbusJwtDecoder)" as F
+participant "ActiveUserJwtConverter" as CV
+participant "Controller\n(@PreAuthorize)" as CT
+
+== Login ==
+User -> FE : email + password
+FE -> AC : POST /api/auth/login
+AC -> AS : login(request)
+AS -> UR : findByEmailIgnoreCase(email)
+UR --> AS : User or empty
+AS -> PE : matches(password, hash)
+alt unknown email, wrong password or inactive account
+  AS --> AC : UnauthorizedException
+  AC --> FE : 401 ProblemDetail
+else valid
+  AS -> JS : issue(user)
+  JS --> AS : HS256 token (sub=id, role, iss, exp = now + 2 h)
+  AC --> FE : 200 {accessToken, expiresAt, user}
+  FE -> FE : store token in sessionStorage
+end
+
+== Authenticated request ==
+User -> FE : open a page
+FE -> INT : HttpClient call
+INT -> F : GET /api/... + Authorization: Bearer <token>
+F -> F : verify signature, issuer, expiry
+alt invalid, tampered or expired token
+  F --> INT : 401
+else valid token
+  F -> CV : convert(jwt)
+  CV -> UR : findById(sub)
+  alt user missing or deactivated
+    CV --> F : DisabledException
+    F --> INT : 401 (token revoked)
+  else active
+    CV --> F : principal + ROLE_<role> from database
+    F -> CT : invoke endpoint
+    alt role not allowed
+      CT --> INT : 403 ProblemDetail
+    else allowed
+      CT --> INT : 200 JSON (ownership checked in the service)
+    end
+  end
+end
+INT -> FE : on 401: clear session, redirect to /login
+@enduml

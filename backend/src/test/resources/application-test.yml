@@ -1,0 +1,13 @@
+# Spring profile "test": used by every backend integration test (@ActiveProfiles("test")).
+# Targets the dedicated TalentMatch_Test database only (see TestDatabaseGuard).
+spring:
+  datasource:
+    url: ${TALENTMATCH_TEST_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=TalentMatch_Test;encrypt=true;trustServerCertificate=true;integratedSecurity=true}
+  flyway:
+    # TestDatabaseGuard cleans and re-migrates the test database at each context start.
+    clean-disabled: false
+
+talentmatch:
+  jwt:
+    # Throwaway key for tests only, not a real secret.
+    secret: dGVzdC1vbmx5LWtleS1ub3QtYS1yZWFsLXNlY3JldC0xMjM0NTY3OA==

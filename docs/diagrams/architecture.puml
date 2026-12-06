@@ -1,0 +1,40 @@
+@startuml architecture
+!pragma layout smetana
+!include style.iuml
+title TalentMatch - Application architecture (modular monolith)
+
+actor "Browser user\n(admin, recruiter, candidate)" as User
+
+package "Angular 21 SPA  (localhost:4200)" as FE {
+  component "features/*\n(dashboard, jobs, applications,\ninterviews, users, audit,\nnotifications, account)" as Features
+  component "shared/\n(page header, status chip,\nconfirm dialog, Chart.js wrapper)" as Shared
+  component "core/\nAuthService (sessionStorage)\nauthInterceptor, guards\nAPI services (HttpClient)" as Core
+  Features --> Shared
+  Features --> Core
+}
+
+package "Spring Boot 4.1.3 API  (localhost:8080, /api)" as BE {
+  component "Security filter chain\nJWT decoder (HS256) + ActiveUserJwtConverter\nCORS, 401/403 handlers" as Sec
+  component "REST controllers (Spring MVC)\n@PreAuthorize per role\nDTO records + Bean Validation" as Ctrl
+  component "Services (@Transactional)\nownership checks, workflow rules,\nnotifications, audit" as Svc
+  component "Spring Data JPA repositories\nSpecifications, row locks" as Repo
+  component "JPA entities (Hibernate 7)" as Ent
+  component "GlobalExceptionHandler\n(ProblemDetail)" as Err
+  component "springdoc OpenAPI\n/swagger-ui.html" as Doc
+  component "Flyway\nV1 schema, V2 demo data" as Fly
+  Sec --> Ctrl
+  Ctrl --> Svc
+  Svc --> Repo
+  Repo --> Ent
+  Ctrl ..> Err
+}
+
+database "SQL Server 2025\nTalentMatch" as DB
+database "SQL Server 2025\nTalentMatch_Test\n(tests only)" as TDB
+
+User --> Features
+Core --> Sec : HTTP/JSON (REST)\nAuthorization: Bearer JWT
+Repo --> DB : JDBC (mssql-jdbc 13.4)\nWindows integrated auth
+Fly --> DB
+Fly ..> TDB : test profile:\nclean + migrate
+@enduml

@@ -1,0 +1,118 @@
+@startuml database-schema
+!pragma layout smetana
+!include style.iuml
+title TalentMatch - Relational schema (V1__schema.sql, SQL Server)
+hide circle
+hide empty methods
+skinparam linetype ortho
+
+entity users {
+  * id : BIGINT <<PK>>
+  --
+  * email : NVARCHAR(150) <<UQ>>
+  * password_hash : NVARCHAR(100)
+  * first_name, last_name : NVARCHAR(60)
+  phone : NVARCHAR(30)
+  * role : NVARCHAR(20) <<CK ADMIN|RECRUITER|CANDIDATE>>
+  * active : BIT
+  * created_at, updated_at : DATETIME2
+}
+
+entity candidate_profiles {
+  * id : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK, UQ>>
+  headline, summary, skills, city, linkedin_url
+  years_experience : INT <<CK 0..60>>
+  education_level : NVARCHAR(20) <<CK>>
+  * updated_at : DATETIME2
+}
+
+entity job_offers {
+  * id : BIGINT <<PK>>
+  --
+  * reference : NVARCHAR(20) <<UQ>>
+  * title, description, location
+  department
+  * contract_type, work_mode : <<CK>>
+  salary_min, salary_max : INT (CK min <= max)
+  * positions : INT (CK >= 1)
+  deadline : DATE
+  * status : <<CK DRAFT|PUBLISHED|CLOSED>>
+  published_at : DATETIME2
+  * recruiter_id : BIGINT <<FK>>
+  * created_at, updated_at
+}
+
+entity applications {
+  * id : BIGINT <<PK>>
+  --
+  * candidate_id : BIGINT <<FK>>
+  * job_offer_id : BIGINT <<FK>>
+  cover_letter : NVARCHAR(4000)
+  * status : <<CK 6 values>>
+  * submitted_at, updated_at
+  * version : BIGINT
+  ..
+  UQ (candidate_id, job_offer_id)
+}
+
+entity application_status_history {
+  * id : BIGINT <<PK>>
+  --
+  * application_id : BIGINT <<FK>>
+  from_status : <<CK>>
+  * to_status : <<CK>>
+  comment : NVARCHAR(1000)
+  * changed_by : BIGINT <<FK>>
+  * changed_at : DATETIME2
+}
+
+entity interviews {
+  * id : BIGINT <<PK>>
+  --
+  * application_id : BIGINT <<FK>>
+  * interviewer_id : BIGINT <<FK>>
+  * scheduled_at : DATETIME2
+  * duration_minutes : INT <<CK 15..240>>
+  * type, status : <<CK>>
+  rating : INT <<CK 1..5>>
+  feedback : NVARCHAR(2000)
+  ..
+  CK completed => rating and feedback
+}
+
+entity notifications {
+  * id : BIGINT <<PK>>
+  --
+  * recipient_id : BIGINT <<FK>>
+  * type : <<CK>>
+  * message : NVARCHAR(500)
+  link : NVARCHAR(255)
+  * is_read : BIT
+  * created_at
+}
+
+entity audit_logs {
+  * id : BIGINT <<PK>>
+  --
+  actor_id : BIGINT <<FK, nullable>>
+  * action, entity_type
+  entity_id : BIGINT
+  details : NVARCHAR(1000)
+  * created_at
+}
+
+users ||--o| candidate_profiles
+users ||--o{ job_offers : recruiter_id
+users ||--o{ applications : candidate_id
+job_offers ||--o{ applications
+applications ||--|{ application_status_history
+users ||--o{ application_status_history : changed_by
+applications ||--o{ interviews
+users ||--o{ interviews : interviewer_id
+users ||--o{ notifications
+users |o--o{ audit_logs : actor_id
+
+note "All foreign keys: ON DELETE NO ACTION.\nDeletions are guarded by the services (409 Conflict).\nUsers are deactivated, never deleted." as N
+@enduml

@@ -1,0 +1,45 @@
+@startuml sequence-application-submission
+!include style.iuml
+skinparam maxMessageSize 300
+hide footbox
+skinparam defaultFontSize 13
+skinparam NoteFontSize 12
+title Application submission by a candidate
+autonumber
+
+actor Candidate
+participant "JobDetailPage\n(Angular)" as FE
+participant "ApplicationController" as CT
+participant "ApplicationService\n@Transactional" as SV
+participant "JobOfferRepository" as JR
+participant "ApplicationRepository" as AR
+participant "NotificationService" as NS
+database "SQL Server" as DB
+
+Candidate -> FE : "Submit my application"\n(optional cover letter)
+FE -> CT : POST /api/applications {jobOfferId, coverLetter}
+CT -> CT : @PreAuthorize hasRole('CANDIDATE')\n@Valid ApplyRequest
+CT -> SV : apply(request, me)
+SV -> JR : findWithRecruiterById(jobOfferId)
+alt offer missing or DRAFT
+  SV --> CT : NotFoundException
+  CT --> FE : 404
+else offer CLOSED or deadline passed
+  SV --> CT : ConflictException
+  CT --> FE : 409 "This job offer is closed" / "...deadline has passed"
+else already applied
+  SV -> AR : existsByCandidateIdAndJobOfferId
+  SV --> CT : ConflictException
+  CT --> FE : 409 "You have already applied to this job offer"
+else accepted
+  SV -> AR : saveAndFlush(new Application(candidate, job, letter))
+  note right of SV : the constructor adds the first\nhistory row (null -> SUBMITTED),\npersisted by cascade
+  AR -> DB : INSERT applications, application_status_history
+  note right of DB : UNIQUE (candidate_id, job_offer_id)\nstops a concurrent duplicate (mapped to 409)
+  SV -> NS : notify(recruiter, APPLICATION_SUBMITTED)
+  NS -> DB : INSERT notifications
+  SV --> CT : ApplicationDetailResponse\n(history, allowedTransitions = [WITHDRAWN])
+  CT --> FE : 201 Created
+  FE --> Candidate : "Application submitted", open the application page
+end
+@enduml

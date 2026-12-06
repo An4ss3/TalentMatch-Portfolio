@@ -1,0 +1,67 @@
+@startuml sequence-interview-and-decision
+!include style.iuml
+skinparam maxMessageSize 300
+hide footbox
+skinparam defaultFontSize 13
+skinparam NoteFontSize 12
+title Interview scheduling and application status changes (1/2): interviews
+autonumber
+
+actor Recruiter
+participant "ApplicationDetailPage\n(Angular)" as FE
+participant "InterviewController /\nApplicationController" as CT
+participant "InterviewService\n@Transactional" as IS
+participant "ApplicationService\n@Transactional" as AS
+participant "Repositories" as R
+participant "Notification /\nAudit services" as NA
+database "SQL Server" as DB
+
+== Schedule an interview ==
+Recruiter -> FE : "Schedule interview" (date, duration, type)
+FE -> CT : POST /api/applications/{id}/interviews
+CT -> IS : schedule(id, request, me)
+IS -> AS : findVisible(id, me)
+note right of AS : 404 if the offer\nis not the recruiter's
+IS -> IS : status must be IN_REVIEW or INTERVIEW\nscheduledAt must be in the future
+IS -> R : lock recruiter and candidate rows (PESSIMISTIC_WRITE)
+IS -> R : findScheduledNear(...) : overlap check
+alt overlap
+  IS --> FE : 409 "You already have / The candidate already has an interview..."
+else free slot
+  IS -> R : save(Interview SCHEDULED)
+  opt application IN_REVIEW
+    IS -> AS : application.changeStatus(INTERVIEW)
+    note right : history row "First interview scheduled"
+  end
+  IS -> NA : notify candidate (INTERVIEW_SCHEDULED)\naudit INTERVIEW_SCHEDULED
+  IS --> FE : 201 Created
+end
+
+== Complete the interview (after it took place) ==
+Recruiter -> FE : "Complete" (rating 1-5, feedback)
+FE -> CT : PATCH /api/interviews/{id}/complete
+CT -> IS : complete(...)
+IS -> IS : SCHEDULED and scheduledAt <= now, else 409
+IS -> R : status COMPLETED + rating + feedback
+IS -> NA : audit INTERVIEW_COMPLETED
+
+newpage Interview scheduling and application status changes (2/2): decision
+== Accept or reject ==
+Recruiter -> FE : "Accept" / "Reject" (reason required)
+FE -> CT : PATCH /api/applications/{id}/status {status, comment}
+CT -> AS : changeStatus(id, target, comment, me)
+AS -> AS : ApplicationWorkflow.isAllowed(from, target, RECRUITER)
+alt ACCEPTED
+  AS -> R : findByIdForUpdate(jobOffer) : row lock
+  AS -> R : existsByApplicationIdAndStatus(COMPLETED)
+  AS -> R : countByJobOfferIdAndStatus(ACCEPTED) < positions
+  note right of AS : two concurrent acceptances for the\nlast position are serialized:\nthe second one gets 409
+else REJECTED (or candidate WITHDRAWN)
+  AS -> R : cancel SCHEDULED interviews of the application
+end
+AS -> R : changeStatus + saveAndFlush (@Version check)
+R -> DB : UPDATE applications, INSERT application_status_history
+AS -> NA : notify the other party (APPLICATION_STATUS_CHANGED)
+note right of NA : no audit row: the history\nis the trace of application events
+AS --> FE : 200 ApplicationDetailResponse (new allowedTransitions)
+@enduml

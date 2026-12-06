@@ -1,0 +1,134 @@
+@startuml class-diagram
+!pragma layout smetana
+!include style.iuml
+title TalentMatch - Class diagram (JPA entities)
+legend top right
+  All entities extend BaseEntity (id : Long, identity PK,
+  proxy-safe equals/hashCode).
+endlegend
+hide empty methods
+
+
+class User {
+  - email : String {unique}
+  - passwordHash : String
+  - firstName : String
+  - lastName : String
+  - phone : String [0..1]
+  - role : Role
+  - active : boolean
+  - createdAt : Instant
+  - updatedAt : Instant
+}
+
+class CandidateProfile {
+  - headline : String
+  - summary : String
+  - skills : String
+  - yearsExperience : Integer {0..60}
+  - educationLevel : EducationLevel
+  - city : String
+  - linkedinUrl : String
+  - updatedAt : Instant
+}
+
+class JobOffer {
+  - reference : String {unique}
+  - title : String
+  - description : String
+  - department : String
+  - location : String
+  - contractType : ContractType
+  - workMode : WorkMode
+  - salaryMin / salaryMax : Integer
+  - positions : int {>= 1}
+  - deadline : LocalDate [0..1]
+  - status : JobStatus
+  - publishedAt : Instant
+  + isOpenForApplications(today) : boolean
+}
+
+class Application {
+  - coverLetter : String
+  - status : ApplicationStatus
+  - submittedAt : Instant
+  - updatedAt : Instant
+  - version : long <<@Version>>
+  + changeStatus(to, author, comment)
+}
+note bottom of Application : UNIQUE (candidate, jobOffer)
+
+class ApplicationStatusHistory {
+  - fromStatus : ApplicationStatus [0..1]
+  - toStatus : ApplicationStatus
+  - comment : String
+  - changedAt : Instant
+}
+
+class Interview {
+  - scheduledAt : Instant
+  - durationMinutes : int {15..240}
+  - type : InterviewType
+  - locationOrLink : String
+  - status : InterviewStatus
+  - rating : Integer {1..5}
+  - feedback : String
+}
+
+class Notification {
+  - type : NotificationType
+  - message : String
+  - link : String
+  - read : boolean
+  - createdAt : Instant
+}
+
+class AuditLog {
+  - action : String
+  - entityType : String
+  - entityId : Long
+  - details : String
+  - createdAt : Instant
+}
+
+enum Role {
+  ADMIN
+  RECRUITER
+  CANDIDATE
+}
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+enum ApplicationStatus {
+  SUBMITTED
+  IN_REVIEW
+  INTERVIEW
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+
+CandidateProfile "0..1" --> "1" User : user
+JobOffer "*" --> "1" User : recruiter
+Application "*" --> "1" User : candidate
+Application "*" --> "1" JobOffer : jobOffer
+Application "1" *-- "1..*" ApplicationStatusHistory : history\n(cascade ALL)
+ApplicationStatusHistory "*" --> "1" User : changedBy
+Application "1" o-- "*" Interview : interviews\n(no cascade)
+Interview "*" --> "1" User : interviewer
+Notification "*" --> "1" User : recipient
+AuditLog "*" --> "0..1" User : actor
+
+User ..> Role
+JobOffer ..> JobStatus
+Application ..> ApplicationStatus
+Interview ..> InterviewStatus
+@enduml
